@@ -1,0 +1,9 @@
+[package]
+name = "ak-device"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ak-protocol = { path = "../ak-protocol" }
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
+log = "0.4"

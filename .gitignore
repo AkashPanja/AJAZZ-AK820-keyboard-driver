@@ -1,0 +1,13 @@
+# build output
+app/target/
+dist/
+# the original AJAZZ driver and its files are AJAZZ's property: never commit
+original/
+# local scratch, logs, personal backups
+work/
+# third-party RE tools (download them yourself)
+tools/ghidra*
+tools/rea*
+tools/venv/
+*.log
+__pycache__/

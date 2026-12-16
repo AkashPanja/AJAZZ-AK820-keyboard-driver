@@ -1,0 +1,903 @@
+import { Slider, ComboBox, Switch, LineEdit, ScrollView, Palette } from "std-widgets.slint";
+
+// One key of the keyboard picture, in the original layout's units.
+export struct KeyCell { x: float, y: float, w: float, h: float, label: string, face: color, glow: color, lit: bool, dark-text: bool, selected: bool }
+export struct EffectInfo { name: string, brightness: bool, speed: bool, direction: bool, colour: bool }
+export struct InfoRow { key: string, value: string }
+
+global Ui {
+    in-out property <bool> dark;
+    out property <color> accent: #7b5cfa;
+    out property <color> accent-soft: dark ? #7b5cfa40 : #7b5cfa1f;
+    out property <color> page: dark ? #1c1c1f : #ffffff;
+    out property <color> side: dark ? #232327 : #f6f6f8;
+    out property <color> head: dark ? #2c2c31 : #ececef;
+    out property <color> card: dark ? #2a2a2f : #ffffff;
+    out property <color> line: dark ? #3a3a40 : #e3e3e8;
+    out property <color> text: dark ? #f2f2f5 : #1f1f24;
+    out property <color> muted: dark ? #a9a9b3 : #6b6b76;
+    out property <color> danger: #d13438;
+}
+
+component T inherits Text { color: Ui.text; font-size: 14px; vertical-alignment: center; }
+component Muted inherits Text { color: Ui.muted; font-size: 12px; wrap: word-wrap; }
+component Caps inherits Text { color: Ui.text; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; vertical-alignment: center; }
+component Icon inherits Text { font-family: "Segoe Fluent Icons"; color: Ui.text; font-size: 16px; vertical-alignment: center; horizontal-alignment: center; }
+component Section inherits Text { color: Ui.muted; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; }
+
+// Purple action button (primary) or outlined (secondary).
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 36px;
+    min-width: txt.preferred-width + 32px;
+    border-radius: 18px;
+    background: !enabled ? Ui.line : primary ? (ta.pressed ? Ui.accent.darker(0.2) : ta.has-hover ? Ui.accent.brighter(0.1) : Ui.accent) : (ta.has-hover ? Ui.accent-soft : transparent);
+    border-width: primary ? 0 : 1px;
+    border-color: enabled ? Ui.accent : Ui.line;
+    txt := Text { text: root.text; color: !enabled ? Ui.muted : primary ? white : Ui.accent; font-size: 13px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Top-bar text action with an icon.
+component TopAction inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 40px;
+    border-radius: 6px;
+    background: ta.has-hover && enabled ? Ui.accent-soft : transparent;
+    opacity: enabled ? 1 : 0.4;
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 8px;
+        Icon { text: icon; font-size: 18px; }
+        if text != "": Caps { text: root.text; }
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component SideTab inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> active;
+    callback clicked;
+    height: 40px;
+    border-radius: 8px;
+    background: active ? Ui.accent : ta.has-hover ? Ui.accent-soft : transparent;
+    HorizontalLayout {
+        padding-left: 12px; spacing: 12px;
+        Icon { text: icon; color: active ? white : Ui.text; width: 18px; }
+        Text { text: root.text; color: active ? white : Ui.text; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Radio row, as in the reference's action list.
+component Choice inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> marked;
+    callback clicked;
+    height: 40px;
+    border-radius: 6px;
+    background: selected ? Ui.accent : ta.has-hover ? Ui.accent-soft : transparent;
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 12px; spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px; height: 18px; border-radius: 9px; background: selected ? white : Ui.line;
+                Rectangle { width: 8px; height: 8px; border-radius: 4px; background: selected ? Ui.accent : transparent; }
+            }
+        }
+        Text { text: root.text; color: selected ? white : Ui.text; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
+        if marked: Text { text: "IN USE"; color: selected ? white : Ui.accent; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Field inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    spacing: 6px;
+    T { text: title; }
+    @children
+    if detail != "": Muted { text: detail; }
+}
+
+component Swatch inherits Rectangle {
+    in property <color> c;
+    callback clicked;
+    width: 24px; height: 24px; border-radius: 12px;
+    background: c;
+    border-width: 1px; border-color: Ui.line;
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Segmented inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current;
+    callback changed(int);
+    height: 34px;
+    border-radius: 17px;
+    background: Ui.line;
+    HorizontalLayout {
+        padding: 3px; spacing: 2px;
+        for it[i] in items: Rectangle {
+            border-radius: 14px;
+            background: i == current ? Ui.card : transparent;
+            drop-shadow-blur: i == current ? 3px : 0;
+            drop-shadow-color: #00000025;
+            Text { text: it; color: Ui.text; font-size: 12px; font-weight: i == current ? 700 : 400; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { mouse-cursor: pointer; clicked => { changed(i); } }
+        }
+    }
+}
+
+component SettingRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> detail;
+    height: max(68px, lay.preferred-height + 22px);
+    border-radius: 8px;
+    background: Ui.card;
+    border-width: 1px; border-color: Ui.line;
+    lay := HorizontalLayout {
+        padding-left: 18px; padding-right: 18px; spacing: 16px;
+        if icon != "": Icon { text: icon; width: 22px; font-size: 18px; }
+        VerticalLayout {
+            alignment: center; spacing: 3px; horizontal-stretch: 1;
+            T { text: title; }
+            if detail != "": Muted { text: detail; }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout { spacing: 12px; @children }
+        }
+    }
+}
+
+// In-app window caption button.
+component WinButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> danger;
+    callback clicked;
+    width: 46px; height: 36px;
+    background: ta.has-hover ? (danger ? #c42b1c : Ui.accent-soft) : transparent;
+    Icon { text: icon; font-size: 10px; color: ta.has-hover && danger ? white : Ui.text; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Photoshop-style picker: saturation/brightness square plus a hue bar.
+// `edited` fires while dragging (preview), `committed` when the mouse is released.
+component ColorPicker inherits VerticalLayout {
+    in-out property <float> hue;   // 0..360
+    in-out property <float> sat;   // 0..1
+    in-out property <float> val;   // 0..1
+    callback edited();
+    callback committed();
+    spacing: 12px;
+    function pick-sv(x: length, y: length, w: length, h: length) {
+        sat = Math.clamp(x / w, 0, 1);
+        val = 1 - Math.clamp(y / h, 0, 1);
+        edited();
+    }
+    function pick-hue(x: length, w: length) {
+        hue = Math.clamp(x / w, 0, 1) * 359.9;
+        edited();
+    }
+    Rectangle {
+        height: 200px;
+        border-radius: 8px;
+        background: Colors.hsv(hue, 1, 1);
+        Rectangle { border-radius: 8px; background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
+        Rectangle { border-radius: 8px; background: @linear-gradient(180deg, #00000000 0%, #000000 100%); }
+        Rectangle { border-radius: 8px; border-width: 1px; border-color: #00000030; }
+        Rectangle {
+            x: sat * parent.width - 9px; y: (1 - val) * parent.height - 9px;
+            width: 18px; height: 18px; border-radius: 9px;
+            background: Colors.hsv(hue, sat, val);
+            border-width: 3px; border-color: white;
+            drop-shadow-blur: 4px; drop-shadow-color: #00000080;
+        }
+        sv := TouchArea {
+            mouse-cursor: crosshair;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { pick-sv(self.mouse-x, self.mouse-y, self.width, self.height); }
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { committed(); }
+            }
+            moved => { if (self.pressed) { pick-sv(self.mouse-x, self.mouse-y, self.width, self.height); } }
+        }
+    }
+    Rectangle {
+        height: 18px;
+        Rectangle {
+            y: 2px; height: 14px; border-radius: 7px;
+            background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%);
+        }
+        Rectangle {
+            x: hue / 360 * parent.width - 9px; y: 0;
+            width: 18px; height: 18px; border-radius: 9px;
+            background: Colors.hsv(hue, 1, 1);
+            border-width: 3px; border-color: white;
+            drop-shadow-blur: 4px; drop-shadow-color: #00000080;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { pick-hue(self.mouse-x, self.width); }
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { committed(); }
+            }
+            moved => { if (self.pressed) { pick-hue(self.mouse-x, self.width); } }
+        }
+    }
+}
+
+// Picture of the AK820 MAX PLUS: light case, knob top-right, keys lit by the lighting.
+component KeyboardArt inherits Rectangle {
+    in property <[KeyCell]> keys;
+    in property <bool> interactive;
+    in property <float> u: 1.2;
+    callback key-pressed(int, bool, bool);     // index, ctrl, shift
+    callback band-start(bool);                 // ctrl
+    callback band-update(float, float, float, float); // in key-layout units
+    callback select-all(bool);
+    callback clicked;
+    property <length> bx0; property <length> by0; property <length> bx1; property <length> by1;
+    property <bool> banding;
+    width: 572px * u;
+    height: 243px * u;
+    Rectangle {
+        border-radius: 20px * u;
+        background: @linear-gradient(180deg, #efedea 0%, #dcd8d3 100%);
+        border-width: 1px; border-color: #c9c4bd;
+        drop-shadow-blur: 36px; drop-shadow-offset-y: 18px; drop-shadow-color: #00000038;
+    }
+    Rectangle {
+        x: 9px * u; y: 9px * u; width: parent.width - 18px * u; height: parent.height - 18px * u;
+        border-radius: 13px * u; background: #cdc8c1;
+    }
+    // volume knob
+    Rectangle {
+        x: 523px * u; y: 15px * u; width: 34px * u; height: 34px * u;
+        border-radius: 17px * u;
+        background: @radial-gradient(circle, #ffffff 0%, #d7d7d9 50%, #9d9da2 100%);
+        border-width: 1px; border-color: #8f8f94;
+        drop-shadow-blur: 5px; drop-shadow-color: #00000045; drop-shadow-offset-y: 2px;
+        Rectangle { width: 22px * u; height: 22px * u; border-radius: 11px * u; background: #ececee; border-width: 1px; border-color: #c2c2c6; }
+    }
+    if !interactive: TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        width: 0; height: 0;
+        key-pressed(e) => {
+            if (!interactive) { return reject; }
+            if (e.modifiers.control && (e.text == "a" || e.text == "A")) { select-all(true); return accept; }
+            if (e.text == Key.Escape) { select-all(false); return accept; }
+            reject
+        }
+    }
+    // Drag on empty space draws a selection box (Ctrl+drag adds to the selection).
+    if interactive: TouchArea {
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                fs.focus();
+                bx0 = self.mouse-x; by0 = self.mouse-y; bx1 = bx0; by1 = by0;
+                banding = true;
+                band-start(e.modifiers.control);
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { banding = false; }
+        }
+        moved => {
+            if (self.pressed) {
+                bx1 = self.mouse-x; by1 = self.mouse-y;
+                band-update(bx0 / u / 1px - 15, by0 / u / 1px - 15, bx1 / u / 1px - 15, by1 / u / 1px - 15);
+            }
+        }
+    }
+    for k[i] in keys: Rectangle {
+        x: (k.x + 15) * u * 1px; y: (k.y + 15) * u * 1px;
+        width: (k.w - 2) * u * 1px; height: (k.h - 2) * u * 1px;
+        border-radius: 4px * u;
+        background: k.face.darker(0.2);
+        drop-shadow-blur: k.lit ? 10px * u : 1px;
+        drop-shadow-color: k.lit ? k.glow : #00000040;
+        drop-shadow-offset-y: k.lit ? 0 : 1px;
+        border-width: k.selected ? 3px : interactive && kta.has-hover ? 2px : 0;
+        border-color: k.selected ? #ffffff : Ui.accent;
+        Rectangle {
+            visible: k.selected;
+            x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+            border-radius: 6px * u; border-width: 2px; border-color: Ui.accent;
+        }
+        Rectangle {
+            x: 2.5px * u; y: 1.2px * u; width: parent.width - 5px * u; height: parent.height - 5.5px * u;
+            border-radius: 3px * u;
+            background: k.face;
+            Text {
+                text: k.label; font-size: 7.5px * u;
+                color: k.dark-text ? #3a3a3a : #ffffff;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+        kta := TouchArea {
+            enabled: interactive;
+            mouse-cursor: interactive ? pointer : default;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                    fs.focus();
+                    key-pressed(i, e.modifiers.control, e.modifiers.shift);
+                }
+            }
+        }
+    }
+    if banding && interactive: Rectangle {
+        x: min(bx0, bx1); y: min(by0, by1); width: abs(bx1 - bx0); height: abs(by1 - by0);
+        background: #7b5cfa22; border-width: 1px; border-color: #7b5cfa;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "AK820 Control";
+    icon: @image-url("icon.png");
+    preferred-width: 1320px;
+    preferred-height: 820px;
+    min-width: 1180px;
+    min-height: 700px;
+    background: Ui.page;
+    default-font-family: "Segoe UI Variable Text";
+    no-frame: true;
+    in property <bool> maximized;
+    callback win-drag();
+    callback win-minimize();
+    callback win-maximize();
+    callback win-close();
+    callback win-resize(int);   // 0 E, 1 N, 2 NE, 3 NW, 4 S, 5 SE, 6 SW, 7 W
+
+    in-out property <int> page: 0;          // 0 home, 1..5 device tabs, 6 app settings
+    in-out property <int> theme: 0;         // 0 system, 1 light, 2 dark
+    changed theme => { root.apply-theme(); }
+    init => { root.apply-theme(); }
+    function apply-theme() {
+        Palette.color-scheme = theme == 1 ? ColorScheme.light : theme == 2 ? ColorScheme.dark : ColorScheme.unknown;
+        Ui.dark = Palette.color-scheme == ColorScheme.dark;
+    }
+    property <bool> scheme-dark: Palette.color-scheme == ColorScheme.dark;
+    changed scheme-dark => { Ui.dark = scheme-dark; }
+
+    in property <string> greeting: "Hello";
+    in property <string> connection-text: "Not connected";
+    in property <string> connection-short: "Not connected";
+    in property <bool> connected;
+    in property <string> battery-text: "—";
+    in property <string> battery-short: "—";
+    in property <string> paused-text;
+    in property <string> outcome-text;
+    in property <bool> outcome-ok: true;
+    in property <string> notice-text;
+    in property <[InfoRow]> device-info;
+    in property <string> active-profile-text;
+    in property <string> lighting-summary;
+    in property <[KeyCell]> home-keys;
+    in property <[KeyCell]> plain-keys;
+
+    in property <[string]> profile-names;
+    in-out property <int> editing-profile;
+    in-out property <int> profile-usb;
+    in-out property <int> profile-dongle;
+    in-out property <string> rename-text;
+    in property <string> editing-name;
+    in property <bool> editing-is-active;
+
+    in-out property <int> lighting-tab;
+    in property <int> active-kind;           // 0 effect, 1 custom, 2 gradient (saved in the profile)
+    in property <[EffectInfo]> effects;
+    in-out property <int> effect-index;
+    in-out property <float> brightness: 5;
+    in-out property <float> speed: 4;
+    in-out property <int> direction;
+    in-out property <int> colour-index: 7;
+    in property <[string]> colour-names;
+    in property <[KeyCell]> custom-keys;
+    in property <[KeyCell]> gradient-keys;
+    in-out property <float> brush-r: 255;
+    in-out property <float> brush-g: 255;
+    in-out property <float> brush-b: 255;
+    in-out property <string> brush-hex: "#FFFFFF";
+    in-out property <float> brush-h;
+    in-out property <float> brush-s;
+    in-out property <float> brush-v: 1;
+    in-out property <int> grad-sel;
+    in-out property <float> grad-h;
+    in-out property <float> grad-s: 1;
+    in-out property <float> grad-v: 1;
+    in property <[color]> grad-colours: [#ff0000, #0000ff, #00ff00];
+    in-out property <int> gradient-kind;
+    in-out property <int> gradient-dir;
+    in-out property <string> stop1: "#FF0000";
+    in-out property <string> stop2: "#0000FF";
+    in-out property <string> stop3: "#00FF00";
+
+    in-out property <int> sleep-choice;
+    in-out property <int> response-choice;
+
+    in-out property <bool> autostart;
+    in-out property <bool> start-minimized;
+    in-out property <bool> close-to-tray;
+    in-out property <int> idle-index;
+    in property <[string]> idle-names;
+    in-out property <bool> battery-alert;
+    in-out property <int> threshold-index;
+    in property <[string]> threshold-names;
+    in-out property <int> minutes-index;
+    in property <[string]> minutes-names;
+    in property <string> config-path;
+    in property <string> ajazz-db-text;
+
+    callback apply-effect();
+    callback key-pressed(int, bool, bool);
+    callback band-start(bool);
+    callback band-update(float, float, float, float);
+    callback select-all(bool);
+    in property <int> selected-count;
+    in-out property <bool> custom-dirty;
+    callback fill-all();
+    callback brush-from-sliders();
+    callback brush-from-hex(string);
+    callback brush-preset(color);
+    callback brush-from-hsv();
+    callback select-stop(int);
+    callback stop-from-hsv();
+    callback gradient-revert();
+    in-out property <bool> gradient-dirty;
+    callback apply-custom();
+    callback import-ajazz();
+    callback gradient-changed();
+    callback apply-gradient();
+    callback profile-select(int);
+    callback profile-new();
+    callback profile-duplicate();
+    callback profile-delete();
+    callback profile-rename();
+    callback mapping-changed();
+    callback apply-keyboard();
+    callback settings-changed();
+    callback restore-now();
+    callback open-folder();
+    callback test-notification();
+
+    // ================= HOME =================
+    if page == 0: VerticalLayout {
+        padding: 44px; padding-top: 44px; spacing: 0;
+        HorizontalLayout {
+            spacing: 6px; height: 48px;
+            Text { text: greeting; font-size: 30px; font-weight: 600; color: Ui.text; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            TopAction { icon: "\u{E72C}"; text: "RE-APPLY LIGHTING"; enabled: connected; clicked => { restore-now(); } }
+            TopAction { icon: "\u{E8F1}"; text: "PROFILES"; clicked => { page = 3; } }
+            VerticalLayout { alignment: center; Rectangle { width: 1px; height: 28px; background: Ui.line; } }
+            TopAction { icon: "\u{E713}"; text: ""; width: 44px; clicked => { page = 6; } }
+        }
+        if paused-text != "": Rectangle {
+            background: #fde7c2; border-radius: 8px; height: pt.preferred-height + 20px;
+            pt := Text { x: 14px; width: parent.width - 28px; text: paused-text; color: #4a3000; wrap: word-wrap; font-size: 13px; }
+        }
+        if notice-text != "": Rectangle {
+            background: Ui.accent-soft; border-radius: 8px; height: nt.preferred-height + 20px;
+            nt := Text { x: 14px; width: parent.width - 28px; text: notice-text; color: Ui.text; wrap: word-wrap; font-size: 13px; }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            kb := KeyboardArt {
+                u: min(1.6, (parent.width - 80px) / 572px, (parent.height - 200px) / 243px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height - 120px) / 2;
+                keys: home-keys;
+                interactive: false;
+                clicked => { page = 1; }
+            }
+            Text {
+                x: (parent.width - self.width) / 2; y: kb.y + kb.height + 40px;
+                text: "AJAZZ AK820 MAX PLUS"; font-size: 18px; font-weight: 600; color: Ui.text;
+            }
+            Rectangle {
+                x: (parent.width - self.width) / 2; y: kb.y + kb.height + 74px;
+                width: chip.preferred-width + 28px; height: 38px;
+                border-radius: 8px; background: Ui.card;
+                border-width: 1px; border-color: Ui.line;
+                drop-shadow-blur: 8px; drop-shadow-color: #00000014;
+                chip := HorizontalLayout {
+                    x: 14px; width: parent.width - 28px; spacing: 10px;
+                    Icon { text: "\u{E83F}"; color: connected ? #3fb950 : Ui.muted; }
+                    T { text: battery-short; font-size: 13px; }
+                    VerticalLayout { alignment: center; Rectangle { width: 1px; height: 18px; background: Ui.line; } }
+                    Icon { text: connected ? "\u{E701}" : "\u{EB55}"; }
+                    T { text: connection-short; font-size: 13px; }
+                    VerticalLayout { alignment: center; Rectangle { width: 1px; height: 18px; background: Ui.line; } }
+                    Icon { text: "\u{E781}"; }
+                    T { text: lighting-summary; font-size: 13px; }
+                }
+            }
+        }
+        Muted {
+            horizontal-alignment: center;
+            text: outcome-text == "" ? "Click the keyboard to customise it." : (outcome-ok ? outcome-text : "Problem: " + outcome-text);
+            color: outcome-ok ? Ui.muted : Ui.danger;
+        }
+    }
+
+    // ================= DEVICE (tabs 1..5) =================
+    if page >= 1 && page <= 5: HorizontalLayout {
+        VerticalLayout {
+            width: 240px;
+            padding: 26px; padding-top: 44px; padding-right: 14px; spacing: 6px;
+            HorizontalLayout {
+                height: 44px;
+                TopAction { icon: "\u{E72B}"; text: ""; width: 40px; clicked => { page = 0; } }
+                Rectangle { }
+            }
+            Text { text: "AK820 MAX PLUS"; font-size: 20px; font-weight: 600; color: Ui.text; wrap: word-wrap; }
+            Muted { text: connection-short; }
+            Rectangle { height: 16px; }
+            SideTab { icon: "\u{E781}"; text: "LIGHTING"; active: page == 1; clicked => { page = 1; } }
+            SideTab { icon: "\u{E765}"; text: "KEYS"; active: page == 2; clicked => { page = 2; } }
+            SideTab { icon: "\u{E8F1}"; text: "PROFILES"; active: page == 3; clicked => { page = 3; } }
+            SideTab { icon: "\u{E713}"; text: "SETTINGS"; active: page == 4; clicked => { page = 4; } }
+            SideTab { icon: "\u{E946}"; text: "DEVICE INFO"; active: page == 5; clicked => { page = 5; } }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: 8px; height: 30px;
+                Icon { text: "\u{E83F}"; color: connected ? #3fb950 : Ui.muted; width: 18px; }
+                Text { text: battery-short; color: Ui.muted; font-size: 12px; vertical-alignment: center; }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            KeyboardArt {
+                u: min(1.35, (parent.width - 50px) / 572px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2 - 20px;
+                keys: page == 1 && lighting-tab == 1 ? custom-keys : page == 1 && lighting-tab == 2 ? gradient-keys : page == 1 ? home-keys : plain-keys;
+                interactive: page == 1 && lighting-tab == 1;
+                key-pressed(i, c, s) => { root.key-pressed(i, c, s); }
+                band-start(c) => { root.band-start(c); }
+                band-update(a, b, c, d) => { root.band-update(a, b, c, d); }
+                select-all(on) => { root.select-all(on); }
+            }
+            Muted {
+                x: 24px; width: parent.width - 48px; y: parent.height - self.height - 24px;
+                horizontal-alignment: center;
+                text: outcome-text == "" ? (page == 1 && lighting-tab == 1 ? "Click keys to paint them with the selected colour." : "") : (outcome-ok ? outcome-text : "Problem: " + outcome-text);
+                color: outcome-ok ? Ui.muted : Ui.danger;
+            }
+        }
+
+        Rectangle {
+            width: 390px;
+            background: Ui.side;
+            VerticalLayout {
+                Rectangle {
+                    height: 104px; background: Ui.head;
+                    Text {
+                        x: 24px; y: 52px; height: 36px; text: page == 1 ? "Lighting" : page == 2 ? "Keys" : page == 3 ? "Profiles" : page == 4 ? "Keyboard settings" : "Device information";
+                        font-size: 20px; font-weight: 600; color: Ui.text; vertical-alignment: center;
+                    }
+                }
+                if paused-text != "": Rectangle {
+                    background: #fde7c2; height: ppt.preferred-height + 20px;
+                    ppt := Text { x: 16px; width: parent.width - 32px; text: paused-text; color: #4a3000; wrap: word-wrap; font-size: 12px; }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: 20px; spacing: 14px; alignment: start;
+
+                        if page == 1: VerticalLayout {
+                            spacing: 14px;
+                            Muted { text: "Profile \"" + editing-name + "\"" + (editing-is-active ? " — changes go to the keyboard." : " — not in use on this connection, changes are saved only."); }
+                            Segmented {
+                                items: [active-kind == 0 ? "Effects ●" : "Effects", active-kind == 1 ? "Custom ●" : "Custom", active-kind == 2 ? "Gradient ●" : "Gradient"];
+                                current: lighting-tab;
+                                changed(i) => { lighting-tab = i; }
+                            }
+
+                            if lighting-tab == 0: VerticalLayout {
+                                spacing: 10px;
+                                Section { text: "EFFECTS"; }
+                                VerticalLayout {
+                                    spacing: 2px;
+                                    for e[i] in effects: Choice {
+                                        text: e.name;
+                                        selected: i == effect-index;
+                                        marked: active-kind == 0 && i == effect-index;
+                                        clicked => { effect-index = i; apply-effect(); }
+                                    }
+                                }
+                                Section { text: "OPTIONS"; }
+                                Field {
+                                    title: "Brightness  " + Math.round(brightness) + " / 5";
+                                    Slider { minimum: 1; maximum: 5; step: 1; value: brightness; enabled: effects[effect-index].brightness; released(v) => { brightness = Math.round(v); apply-effect(); } }
+                                }
+                                Field {
+                                    title: "Speed  " + Math.round(speed) + " / 5"; detail: effects[effect-index].speed ? "" : "Not used by this effect.";
+                                    Slider { minimum: 1; maximum: 5; step: 1; value: speed; enabled: effects[effect-index].speed; released(v) => { speed = Math.round(v); apply-effect(); } }
+                                }
+                                Field {
+                                    title: "Direction"; detail: effects[effect-index].direction ? "" : "Not used by this effect.";
+                                    ComboBox { model: ["Forward", "Reverse"]; current-index: direction; enabled: effects[effect-index].direction; selected => { direction = self.current-index; apply-effect(); } }
+                                }
+                                Field {
+                                    title: "Colour"; detail: effects[effect-index].colour ? "Only Red and Rainbow are confirmed on hardware." : "This effect uses its own colours.";
+                                    ComboBox { model: colour-names; current-index: colour-index; enabled: effects[effect-index].colour; selected => { colour-index = self.current-index; apply-effect(); } }
+                                }
+                                if active-kind != 0: Pill { text: "Use this effect"; clicked => { apply-effect(); } }
+                                Muted { text: "Effects are stored in the keyboard itself and survive power-off."; }
+                            }
+
+                            if lighting-tab == 1: VerticalLayout {
+                                spacing: 12px;
+                                Section { text: "BRUSH"; }
+                                ColorPicker {
+                                    hue <=> brush-h; sat <=> brush-s; val <=> brush-v;
+                                    edited => { brush-from-hsv(); }
+                                }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Rectangle { width: 44px; height: 34px; border-radius: 8px; background: Colors.rgb(brush-r, brush-g, brush-b); border-width: 1px; border-color: Ui.line; }
+                                    LineEdit { text <=> brush-hex; accepted(t) => { brush-from-hex(t); } }
+                                    VerticalLayout { alignment: center; Text { text: "R " + Math.round(brush-r) + "  G " + Math.round(brush-g) + "  B " + Math.round(brush-b); color: Ui.muted; font-size: 12px; } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 7px;
+                                    Swatch { c: #ff0000; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #ff8000; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #ffff00; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #00ff00; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #00ffff; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #0000ff; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #ff00ff; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #ffffff; clicked => { brush-preset(self.c); } }
+                                    Swatch { c: #000000; clicked => { brush-preset(self.c); } }
+                                }
+                                Section { text: "SELECTION"; }
+                                Muted { text: selected-count == 0 ? "Select keys on the keyboard, then pick a colour. Click selects a key, Ctrl+click adds or removes one, Shift+click selects a range, drag draws a box, Ctrl+A selects all, Esc clears. Black turns a key off."
+                                    : selected-count + (selected-count == 1 ? " key selected" : " keys selected") + " - the colour you pick is applied to them."; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Pill { primary: false; text: "Select all"; clicked => { select-all(true); } }
+                                    Pill { primary: false; text: "Clear selection"; enabled: selected-count > 0; clicked => { select-all(false); } }
+                                }
+                                HorizontalLayout { spacing: 8px; Pill { primary: false; text: "Fill all keys"; clicked => { fill-all(); } } Pill { primary: false; text: "Import from AJAZZ"; clicked => { import-ajazz(); custom-dirty = true; } } }
+                                Pill { text: active-kind == 1 ? "Save" : "Save and use custom colours"; enabled: custom-dirty || active-kind != 1; clicked => { apply-custom(); } }
+                                if custom-dirty: Muted { text: "Unsaved changes: the picture shows a preview. Save sends the colours to the keyboard and stores them in the profile."; color: Ui.accent; }
+                                Muted { text: "The keyboard forgets custom colours when switched off, so the app re-sends them automatically while it runs."; }
+                            }
+
+                            if lighting-tab == 2: VerticalLayout {
+                                spacing: 12px;
+                                Section { text: "GRADIENT"; }
+                                Field {
+                                    title: "Style";
+                                    ComboBox { model: ["Rainbow", "Two colours", "Three colours"]; current-index: gradient-kind; selected => { gradient-kind = self.current-index; gradient-dirty = true; gradient-changed(); } }
+                                }
+                                Field {
+                                    title: "Direction";
+                                    ComboBox { model: ["Left to right", "Right to left", "Top to bottom", "Bottom to top", "Diagonal"]; current-index: gradient-dir; selected => { gradient-dir = self.current-index; gradient-dirty = true; gradient-changed(); } }
+                                }
+                                if gradient-kind > 0: Field {
+                                    title: "Colours"; detail: "Pick a stop, then choose its colour.";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        for st[i] in (gradient-kind == 2 ? [stop1, stop2, stop3] : [stop1, stop2]): Rectangle {
+                                            height: 40px; border-radius: 8px;
+                                            background: i == grad-sel ? Ui.accent-soft : Ui.card;
+                                            border-width: i == grad-sel ? 2px : 1px; border-color: i == grad-sel ? Ui.accent : Ui.line;
+                                            HorizontalLayout {
+                                                padding-left: 8px; spacing: 8px;
+                                                VerticalLayout { alignment: center; Rectangle { width: 22px; height: 22px; border-radius: 11px; background: grad-colours[i]; border-width: 1px; border-color: #00000030; } }
+                                                Text { text: st; color: Ui.text; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { mouse-cursor: pointer; clicked => { select-stop(i); } }
+                                        }
+                                    }
+                                    ColorPicker {
+                                        hue <=> grad-h; sat <=> grad-s; val <=> grad-v;
+                                        edited => { stop-from-hsv(); gradient-dirty = true; }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Pill {
+                                        text: active-kind == 2 ? "Save" : "Save and use gradient";
+                                        enabled: gradient-dirty || active-kind != 2;
+                                        clicked => { apply-gradient(); gradient-dirty = false; }
+                                    }
+                                    if gradient-dirty: Pill { primary: false; text: "Discard"; clicked => { gradient-revert(); } }
+                                }
+                                Muted {
+                                    text: gradient-dirty ? "Unsaved changes: the picture shows a preview. Save sends the gradient to the keyboard and stores it in the profile."
+                                        : active-kind == 2 ? "Saved and active. The app re-sends the gradient after power-off."
+                                        : "Not active yet.";
+                                    color: gradient-dirty ? Ui.accent : Ui.muted;
+                                }
+                            }
+                        }
+
+                        if page == 2: VerticalLayout {
+                            spacing: 12px;
+                            T { text: "Key remapping is not available in this version."; wrap: word-wrap; font-weight: 600; }
+                            Muted { text: "The original driver remaps keys with command 0x04, which writes into the keyboard's own key table. How each key type is encoded and what it does to the onboard memory has not been verified on hardware, and a wrong write could leave keys unusable until a factory reset. To protect the keyboard, remapping stays off until it has been verified."; }
+                            Muted { text: "To remap keys today, use the original AJAZZ driver. AK820 Control pauses itself while the AJAZZ driver runs."; }
+                        }
+
+                        if page == 3: VerticalLayout {
+                            spacing: 10px;
+                            Section { text: "PROFILES"; }
+                            VerticalLayout {
+                                spacing: 2px;
+                                for n[i] in profile-names: Choice {
+                                    text: n; selected: i == editing-profile;
+                                    marked: i == profile-dongle || i == profile-usb;
+                                    clicked => { profile-select(i); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Pill { primary: false; text: "New"; clicked => { profile-new(); } }
+                                Pill { primary: false; text: "Duplicate"; clicked => { profile-duplicate(); } }
+                                Pill { primary: false; text: "Delete"; enabled: profile-names.length > 1; clicked => { profile-delete(); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                LineEdit { placeholder-text: "New name"; text <=> rename-text; }
+                                Pill { primary: false; text: "Rename"; clicked => { profile-rename(); } }
+                            }
+                            Muted { text: "The selected profile is the one you edit under Lighting and Settings."; }
+                            Section { text: "USE PER CONNECTION"; }
+                            Field {
+                                title: "2.4 GHz receiver";
+                                ComboBox { model: profile-names; current-index: profile-dongle; selected => { profile-dongle = self.current-index; mapping-changed(); } }
+                            }
+                            Field {
+                                title: "USB cable"; detail: "Not yet tested on hardware.";
+                                ComboBox { model: profile-names; current-index: profile-usb; selected => { profile-usb = self.current-index; mapping-changed(); } }
+                            }
+                            Field { title: "Bluetooth"; detail: "Not supported: the keyboard cannot be controlled over Bluetooth (the original driver cannot either)."; }
+                        }
+
+                        if page == 4: VerticalLayout {
+                            spacing: 12px;
+                            Muted { text: "Profile \"" + editing-name + "\". The keyboard does not confirm these settings and they cannot be read back."; }
+                            Field {
+                                title: "Sleep time"; detail: "Wireless only.";
+                                ComboBox { model: ["Don't change", "5 minutes", "15 minutes", "30 minutes", "Never"]; current-index: sleep-choice; selected => { sleep-choice = self.current-index; } }
+                            }
+                            Field {
+                                title: "Key response time"; detail: "Level 1 is fastest. Delay — wired 2-3 / 4-5 / 6-7 ms, 2.4 GHz 5-6 / 7-8 / 9-10 ms.";
+                                ComboBox { model: ["Don't change", "Level 1", "Level 2", "Level 3"]; current-index: response-choice; selected => { response-choice = self.current-index; } }
+                            }
+                            Pill { text: "Save and apply"; clicked => { apply-keyboard(); } }
+                            Muted { text: "Not offered: Win-key lock and Alt+Tab / Alt+F4 blocking (PC-side features of the original driver), reset, factory reset and firmware update."; }
+                        }
+
+                        if page == 5: VerticalLayout {
+                            spacing: 12px;
+                            for r in device-info: VerticalLayout {
+                                spacing: 2px;
+                                Section { text: r.key; }
+                                Text { text: r.value; color: Ui.text; font-size: 13px; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= APP SETTINGS =================
+    if page == 6: Rectangle {
+        background: Ui.side;
+        VerticalLayout {
+            padding-top: 48px; spacing: 10px;
+            HorizontalLayout {
+                padding-left: 40px; spacing: 10px; height: 48px;
+                TopAction { icon: "\u{E72B}"; text: ""; width: 40px; clicked => { page = 0; } }
+                Text { text: "Settings"; font-size: 28px; font-weight: 600; color: Ui.text; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                HorizontalLayout {
+                    alignment: center;
+                    padding-left: 40px; padding-right: 40px; padding-bottom: 32px;
+                    VerticalLayout {
+                        max-width: 860px; min-width: 560px; spacing: 4px; alignment: start;
+                        Section { text: "APPEARANCE"; }
+                        SettingRow {
+                            icon: "\u{E790}"; title: "Theme"; detail: "Light, dark, or follow Windows.";
+                            ComboBox { width: 220px; model: ["Use system setting", "Light", "Dark"]; current-index: theme; selected => { theme = self.current-index; settings-changed(); } }
+                        }
+                        Rectangle { height: 14px; }
+                        Section { text: "STARTUP"; }
+                        SettingRow {
+                            icon: "\u{E7E8}"; title: "Start with Windows"; detail: "Needed to restore lighting after a Windows restart.";
+                            Switch { checked <=> autostart; toggled => { settings-changed(); } }
+                        }
+                        SettingRow {
+                            icon: "\u{E73F}"; title: "Start minimised to the tray"; detail: "When started with Windows.";
+                            Switch { checked <=> start-minimized; toggled => { settings-changed(); } }
+                        }
+                        SettingRow {
+                            icon: "\u{E8BB}"; title: "Closing the window keeps the app in the tray"; detail: "Lighting is only restored while the app is running.";
+                            Switch { checked <=> close-to-tray; toggled => { settings-changed(); } }
+                        }
+                        Rectangle { height: 14px; }
+                        Section { text: "LIGHTING"; }
+                        SettingRow {
+                            icon: "\u{E781}"; title: "Re-send custom lighting after a pause"; detail: "The receiver does not report the keyboard being switched on, so custom colours and gradients are re-sent on the first keypress after a pause this long.";
+                            ComboBox { width: 220px; model: idle-names; current-index: idle-index; selected => { idle-index = self.current-index; settings-changed(); } }
+                        }
+                        Rectangle { height: 14px; }
+                        Section { text: "BATTERY"; }
+                        SettingRow {
+                            icon: "\u{E83F}"; title: "Low-battery notification"; detail: "A Windows notification while the battery is below the threshold.";
+                            Switch { checked <=> battery-alert; toggled => { settings-changed(); } }
+                        }
+                        SettingRow {
+                            icon: "\u{E853}"; title: "Battery threshold"; detail: "Default 20 %.";
+                            ComboBox { width: 220px; model: threshold-names; current-index: threshold-index; enabled: battery-alert; selected => { threshold-index = self.current-index; settings-changed(); } }
+                        }
+                        SettingRow {
+                            icon: "\u{E823}"; title: "Remind every"; detail: "Default 30 minutes.";
+                            ComboBox { width: 220px; model: minutes-names; current-index: minutes-index; enabled: battery-alert; selected => { minutes-index = self.current-index; settings-changed(); } }
+                        }
+                        SettingRow {
+                            icon: "\u{EA8F}"; title: "Send a test notification"; detail: "Check that Windows shows notifications from AK820 Control.";
+                            Pill { primary: false; text: "Test"; width: 110px; clicked => { test-notification(); } }
+                        }
+                        Rectangle { height: 14px; }
+                        Section { text: "ABOUT"; }
+                        SettingRow {
+                            icon: "\u{E8B7}"; title: "Settings folder"; detail: config-path;
+                            Pill { primary: false; text: "Open"; width: 110px; clicked => { open-folder(); } }
+                        }
+                        SettingRow { icon: "\u{E946}"; title: "Original AJAZZ driver data"; detail: ajazz-db-text; }
+                        if outcome-text != "": Muted { text: outcome-ok ? outcome-text : "Problem: " + outcome-text; color: outcome-ok ? Ui.muted : Ui.danger; }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- in-app caption bar (the Windows frame is hidden) ----------
+    Rectangle {
+        x: 0; y: 0; width: parent.width; height: 36px;
+        TouchArea {
+            x: 0; width: parent.width - 138px;
+            pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { win-drag(); } }
+            double-clicked => { win-maximize(); }
+        }
+        HorizontalLayout {
+            x: 14px; spacing: 8px; height: 36px;
+            VerticalLayout { alignment: center; Image { source: @image-url("icon.png"); width: 16px; height: 16px; } }
+            Text { text: "AK820 Control"; font-size: 12px; color: Ui.muted; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            x: parent.width - 138px; width: 138px;
+            WinButton { icon: "\u{E921}"; clicked => { win-minimize(); } }
+            WinButton { icon: maximized ? "\u{E923}" : "\u{E922}"; clicked => { win-maximize(); } }
+            WinButton { icon: "\u{E8BB}"; danger: true; clicked => { win-close(); } }
+        }
+    }
+    // resize handles
+    if !maximized: TouchArea { x: parent.width - 5px; y: 36px; width: 5px; height: parent.height - 46px; mouse-cursor: ew-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(0); } } }
+    if !maximized: TouchArea { x: 0; y: 36px; width: 5px; height: parent.height - 46px; mouse-cursor: ew-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(7); } } }
+    if !maximized: TouchArea { x: 10px; y: 0; width: parent.width - 158px; height: 4px; mouse-cursor: ns-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(1); } } }
+    if !maximized: TouchArea { x: 10px; y: parent.height - 5px; width: parent.width - 20px; height: 5px; mouse-cursor: ns-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(4); } } }
+    if !maximized: TouchArea { x: parent.width - 10px; y: parent.height - 10px; width: 10px; height: 10px; mouse-cursor: nwse-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(5); } } }
+    if !maximized: TouchArea { x: 0; y: parent.height - 10px; width: 10px; height: 10px; mouse-cursor: nesw-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(6); } } }
+    if !maximized: TouchArea { x: 0; y: 0; width: 8px; height: 8px; mouse-cursor: nwse-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { win-resize(3); } } }
+}
