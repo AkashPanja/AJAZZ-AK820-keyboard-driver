@@ -3,7 +3,7 @@
 ; (run from the repository root after `cargo build --release` in app\)
 
 #define AppName "AK820 Control"
-#define AppVersion "0.1.0"
+#define AppVersion "0.1.1"
 #define AppExe "AK820Control.exe"
 
 [Setup]

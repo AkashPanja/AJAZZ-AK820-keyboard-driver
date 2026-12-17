@@ -73,6 +73,9 @@ pub struct Keyboard { pub info: DeviceInfo, dev: HidDevice }
 /// Pause between consecutive reports, as observed in the original driver.
 const GAP: Duration = Duration::from_millis(4);
 
+/// Reactive "single-key breathing": all LEDs off until a key is pressed.
+const MODE_WAKE: u8 = 11;
+
 impl Keyboard {
     pub fn open(api: &HidApi, info: DeviceInfo) -> Result<Self> {
         let c = std::ffi::CString::new(info.path.clone()).map_err(|e| Error::Hid(e.to_string()))?;
@@ -135,7 +138,10 @@ impl Keyboard {
     /// first so the firmware really re-enters custom mode, then 07(custom),
     /// 0B, and the six colour chunks. Not persistent across power-off.
     pub fn apply_custom(&self, frame: &p::LedFrame, base: &p::LightSettings) -> Result<p::Status> {
-        let stat = p::LightSettings { mode: p::MODE_STATIC, colour_index: 0, ..*base };
+        // The firmware only takes the custom frame after a real mode change. Single-key
+        // breathing (mode 11) starts with every LED off, so the wake step does not
+        // flash (static mode flashed red for ~100 ms). Hardware test E10.
+        let stat = p::LightSettings { mode: MODE_WAKE, colour_index: 0, direction: 0, ..*base };
         let cust = p::LightSettings { mode: p::MODE_CUSTOM, ..*base };
         self.send(&p::light(&stat))?;
         thread::sleep(Duration::from_millis(50));

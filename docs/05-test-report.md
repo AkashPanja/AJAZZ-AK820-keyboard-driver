@@ -20,6 +20,7 @@ during the tests. Tool: `tools/re/ak.py`.
 | E7 | 2026-12-16 | Custom restore after power-on: 07(static)+07(24)+0B+chunks | **Colours back** (PASS). This is the restore sequence the app uses. |
 | E8 | 2026-12-16 | 0A after chunks (Save) | **Lost** on power-off → custom per-key colours are not reliably persistent on this firmware. |
 | E9 | 2026-12-16 | Power-on signal over 2.4G | No report at power-on; first keypress is the earliest signal (Raw Input, timestamps only). |
+| E10 | 2026-12-17 | Restore after power-on with 07(mode 11 single-key breathing)+07(24)+0B+chunks instead of 07(static) | **Colours back, no red flash** (user confirmed). The static step showed red (colour index 0) for ~100 ms before the colours; mode 11 starts with all LEDs off. The app uses this sequence from 0.1.1; re-checked with the installed 0.1.1 after a power cycle + keypress (no flash, user confirmed). |
 
 ## Still to run
 * E3/E4: switch 2.4 GHz → USB → Bluetooth and observe whether lighting differs per mode.

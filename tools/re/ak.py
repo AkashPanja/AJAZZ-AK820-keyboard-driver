@@ -69,7 +69,9 @@ def main():
                 buf[i:i + 3] = [rgb & 0xFF, (rgb >> 8) & 0xFF, (rgb >> 16) & 0xFF]; n += 1
         print(f"{n} keys mapped; mode24 record bri/spd/dir/col = {m}")
         steps = a[1] if len(a) > 1 else "07,0B"
-        if "PRE" in steps:  # force a real mode change first (static), so 07(24) is not a no-op
+        if "PREDARK" in steps:  # mode change via single-key breathing (mode 11): starts with all LEDs off
+            xfer(h, MAGIC + [0x07, 10, m[0] - 1, m[1] - 1, 0, 0], 0.1); time.sleep(0.05)
+        elif "PRE" in steps:  # force a real mode change first (static), so 07(24) is not a no-op
             xfer(h, MAGIC + [0x07, 6, m[0] - 1, m[1] - 1, 0, 0], 0.1); time.sleep(0.05)
         if "07" in steps:
             xfer(h, MAGIC + [0x07, 23, m[0] - 1, m[1] - 1, m[2], m[3]], 0.1); time.sleep(0.01)

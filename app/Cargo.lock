@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "ak-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ak-device",
  "ak-protocol",
@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "ak-device"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ak-protocol",
  "hidapi",
@@ -185,7 +185,7 @@ dependencies = [
 
 [[package]]
 name = "ak-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]

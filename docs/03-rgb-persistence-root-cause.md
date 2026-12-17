@@ -111,3 +111,12 @@ log `original/analysis/trace_save_flow.log`). Findings:
 **Revised fix (D6):** the app keeps the custom layout as the source of truth and
 re-pushes it with the reliable restore sequence on: app start, device arrival,
 connection-mode change, and the first keystroke after an idle gap (> ~20 s).
+
+
+### Update 2026-12-17: no red flash on restore (E10)
+
+The restore sequence needs a real mode change before `07(24)`. Using the
+static effect for that step briefly showed red (colour index 0) on every
+restore. Single-key breathing (mode 11) works as the wake step as well and
+starts with every LED off, so the colours appear without a flash. Sequence
+from 0.1.1: `07(mode 11)` → 50 ms → `07(24)` → `0B` → `F6`–`FB`.
