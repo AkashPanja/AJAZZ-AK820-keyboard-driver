@@ -62,11 +62,19 @@ Windows 10/11, 64-bit.
 2. Run it. No administrator rights are needed; it installs for your user only.
 3. Leave **Start with Windows** ticked if you want your lighting restored after a
    restart.
+4. Open it from the Start menu: press **Win** and type **AK820 Control**.
+   The app lives in `%LOCALAPPDATA%\Programs\AK820 Control`. If it is already
+   running, it also sits in the tray (the ^ arrow next to the clock).
 
 ### Portable
 
 Download `AK820Control-x.y.z-portable.zip`, unzip it anywhere and run
 `AK820Control.exe`.
+
+The portable version does **not** appear in Windows Search, because Windows
+only lists apps that have a Start-menu shortcut. To add one, right-click
+`AK820Control.exe` and choose **Pin to Start** (or **Show more options → Pin
+to Start**), or use the installer instead.
 
 > **Close the AJAZZ driver first.** Two programs talking to the keyboard at once
 > can conflict. AK820 Control pauses itself while `DeviceDriver.exe` is running.
@@ -105,6 +113,18 @@ need this; the keyboard keeps them.
 
 The full analysis is in
 [docs/03-rgb-persistence-root-cause.md](docs/03-rgb-persistence-root-cause.md).
+
+## Troubleshooting
+
+- **Can't find it in Windows Search:** you are probably running the portable
+  exe. Install it with the setup file, or pin the exe to Start (see above).
+- **Lighting doesn't change:** close the AJAZZ driver (`DeviceDriver.exe`).
+  AK820 Control pauses while it runs.
+- **Custom colours gone after switching the keyboard on:** press any key. The
+  app re-sends them on the first keypress after a pause. The app must be
+  running (check the tray).
+- **Nothing happens when starting it a second time:** only one copy runs at a
+  time. Starting it again brings the existing window forward; look in the tray.
 
 ## Uninstall
 
